@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2048 游戏 - 手动/AI双模式</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: #bbada0;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 340px;
+            margin-bottom: 15px;
+        }
+
+        .title {
+            font-size: 48px;
+            font-weight: bold;
+            color: #eee4da;
+            text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.1);
+        }
+
+        .scores-container {
+            display: flex;
+            gap: 10px;
+        }
+
+        .score-box {
+            background: #bbada0;
+            border-radius: 6px;
+            padding: 8px 15px;
+            text-align: center;
+            min-width: 80px;
+        }
+
+        .score-label {
+            font-size: 12px;
+            color: #eee4da;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        .score-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+        }
+
+        .btn-primary {
+            background: #8f7a66;
+            color: #f9f6f2;
+        }
+
+        .btn-primary:hover {
+            background: #9f8b77;
+        }
+
+        .btn-secondary {
+            background: #edc22e;
+            color: #f9f6f2;
+        }
+
+        .btn-secondary:hover {
+            background: #f0c73e;
+        }
+
+        .btn.active {
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+            transform: translateY(1px);
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 70px);
+            grid-template-rows: repeat(4, 70px);
+            gap: 10px;
+            background: #bbada0;
+            padding: 10px;
+            border-radius: 6px;
+            position: relative;
+        }
+
+        .cell {
+            background: #cdc1b4;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            font-weight: bold;
+            position: relative;
+            transition: all 0.15s ease;
+        }
+
+        .tile {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            font-weight: bold;
+            transition: all 0.15s ease;
+            z-index: 10;
+        }
+
+        .tile-new {
+            animation: appear 0.2s ease;
+        }
+
+        .tile-merged {
+            animation: pop 0.2s ease;
+            z-index: 20;
+        }
+
+        @keyframes appear {
+            0% {
+                opacity: 0;
+                transform: scale(0);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        @keyframes pop {
+            0% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.2);
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        .tile-2 { background: #eee4da; color: #776e65; }
+        .tile-4 { background: #ede0c8; color: #776e65; }
+        .tile-8 { background: #f2b179; color: #f9f6f2; }
+        .tile-16 { background: #f59563; color: #f9f6f2; }
+        .tile-32 { background: #f67c5f; color: #f9f6f2; }
+        .tile-64 { background: #f65e3b; color: #f9f6f2; }
+        .tile-128 { background: #edcf72; color: #f9f6f2; }
+        .tile-256 { background: #edcc61; color: #f9f6f2; }
+        .tile-512 { background: #edc850; color: #f9f6f2; }
+        .tile-1024 { background: #edc53f; color: #f9f6f2; }
+        .tile-2048 { background: #edc22e; color: #f9f6f2; }
+        .tile-super { background: #3c3a32; color: #f9f6f2; }
+
+        .game-over-overlay, .win-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(238, 228, 218, 0.73);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            z-index: 100;
+        }
+
+        .overlay-title {
+            font-size: 48px;
+            font-weight: bold;
+            color: #776e65;
+            margin-bottom: 10px;
+        }
+
+        .overlay-subtitle {
+            font-size: 24px;
+            color: #776e65;
+            margin-bottom: 20px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .mode-indicator {
+            font-size: 14px;
+            font-weight: bold;
+            color: #fff;
+            padding: 5px 10px;
+            border-radius: 4px;
+            margin-left: 10px;
+        }
+
+        .mode-manual {
+            background: #2ecc71;
+        }
+
+        .mode-ai {
+            background: #e74c3c;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .instructions {
+            margin-top: 20px;
+            text-align: center;
+            color: rgba(255, 255, 255, 0.8);
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <div class="title">2048</div>
+            <div class="scores-container">
+                <div class="score-box">
+                    <div class="score-label">分数</div>
+                    <div class="score-value" id="score">0</div>
+                </div>
+                <div class="score-box">
+                    <div class="score-label">最高</div>
+                    <div class="score-value" id="best-score">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-primary" id="new-game-btn">重新开始</button>
+            <button class="btn btn-secondary" id="mode-toggle">手动模式</button>
+            <span class="mode-indicator mode-manual" id="mode-indicator">手动</span>
+        </div>
+
+        <div class="game-board" id="game-board">
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+            <div class="cell"></div>
+
+            <div class="game-over-overlay hidden" id="game-over">
+                <div class="overlay-title">游戏结束!</div>
+                <div class="overlay-subtitle">最终得分: <span id="final-score">0</span></div>
+                <button class="btn btn-primary" id="try-again">再来一局</button>
+            </div>
+
+            <div class="win-overlay hidden" id="win-message">
+                <div class="overlay-title">恭喜!</div>
+                <div class="overlay-subtitle">你达到了 2048!</div>
+                <button class="btn btn-primary" id="continue-game">继续游戏</button>
+                <button class="btn btn-secondary" id="restart-after-win">重新开始</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="instructions">
+        <p>使用 ← → ↑ ↓ 方向键控制方块移动</p>
+        <p>相同数字碰撞合并，目标：合成 2048!</p>
+    </div>
+
+    <script>
+        const GRID_SIZE = 4;
+        const CELL_SIZE = 70;
+        const CELL_GAP = 10;
+
+        let grid;
+        let score = 0;
+        let bestScore = 0;
+        let isAI = false;
+        let aiInterval = null;
+        let hasWon = false;
+        let isGameOver = false;
+        let tileIdCounter = 0;
+
+        function initGame() {
+            grid = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(0));
+            score = 0;
+            hasWon = false;
+            isGameOver = false;
+            
+            updateScoreDisplay();
+            clearTiles();
+            addRandomTile();
+            addRandomTile();
+            hideOverlays();
+        }
+
+        function clearTiles() {
+            const board = document.getElementById('game-board');
+            const tiles = board.querySelectorAll('.tile');
+            tiles.forEach(tile => tile.remove());
+        }
+
+        function addRandomTile() {
+            const emptyCells = [];
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    if (grid[row][col] === 0) {
+                        emptyCells.push({ row, col });
+                    }
+                }
+            }
+
+            if (emptyCells.length === 0) return false;
+
+            const { row, col } = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+            const value = Math.random() < 0.9 ? 2 : 4;
+            grid[row][col] = value;
+            createTile(row, col, value);
+            return true;
+        }
+
+        function createTile(row, col, value) {
+            const board = document.getElementById('game-board');
+            const tile = document.createElement('div');
+            tile.className = `tile tile-${value} tile-new`;
+            tile.id = `tile-${tileIdCounter++}`;
+            tile.textContent = value;
+            
+            const x = col * (CELL_SIZE + CELL_GAP) + CELL_GAP;
+            const y = row * (CELL_SIZE + CELL_GAP) + CELL_GAP;
+            tile.style.left = `${x}px`;
+            tile.style.top = `${y}px`;
+            
+            board.appendChild(tile);
+
+            setTimeout(() => {
+                tile.classList.remove('tile-new');
+            }, 200);
+        }
+
+        function moveTile(tile, row, col) {
+            const x = col * (CELL_SIZE + CELL_GAP) + CELL_GAP;
+            const y = row * (CELL_SIZE + CELL_GAP) + CELL_GAP;
+            tile.style.left = `${x}px`;
+            tile.style.top = `${y}px`;
+        }
+
+        function removeTile(tile) {
+            tile.remove();
+        }
+
+        function slide(row) {
+            let arr = row.filter(val => val !== 0);
+            let scoreAdd = 0;
+            let merged = [];
+
+            for (let i = 0; i < arr.length - 1; i++) {
+                if (arr[i] === arr[i + 1] && !merged[i] && !merged[i + 1]) {
+                    arr[i] *= 2;
+                    scoreAdd += arr[i];
+                    merged[i] = true;
+                    arr.splice(i + 1, 1);
+                }
+            }
+
+            while (arr.length < GRID_SIZE) {
+                arr.push(0);
+            }
+
+            return { arr, scoreAdd, moved: JSON.stringify(arr) !== JSON.stringify(row) };
+        }
+
+        function rotateGrid(grid, times) {
+            let result = grid.map(row => [...row]);
+            
+            for (let t = 0; t < times; t++) {
+                const newGrid = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(0));
+                for (let i = 0; i < GRID_SIZE; i++) {
+                    for (let j = 0; j < GRID_SIZE; j++) {
+                        newGrid[j][GRID_SIZE - 1 - i] = result[i][j];
+                    }
+                }
+                result = newGrid;
+            }
+            
+            return result;
+        }
+
+        function getMovedPositions(oldGrid, newGrid) {
+            const moved = [];
+            
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    if (oldGrid[row][col] !== 0) {
+                        let found = false;
+                        for (let newRow = 0; newRow < GRID_SIZE; newRow++) {
+                            for (let newCol = 0; newCol < GRID_SIZE; newCol++) {
+                                if (newGrid[newRow][newCol] === oldGrid[row][col] && 
+                                    (row !== newRow || col !== newCol)) {
+                                    moved.push({ from: { row, col }, to: { row: newRow, col: newCol }, value: oldGrid[row][col] });
+                                    found = true;
+                                    break;
+                                }
+                            }
+                            if (found) break;
+                        }
+                    }
+                }
+            }
+            
+            return moved;
+        }
+
+        function getMergedPositions(oldGrid, newGrid) {
+            const merged = [];
+            
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    const newValue = newGrid[row][col];
+                    if (newValue > 2 && newValue % 2 === 0) {
+                        let hasMerge = false;
+                        for (let i = 0; i < GRID_SIZE; i++) {
+                            for (let j = 0; j < GRID_SIZE; j++) {
+                                if (oldGrid[i][j] === newValue / 2) {
+                                    hasMerge = true;
+                                    break;
+                                }
+                            }
+                            if (hasMerge) break;
+                        }
+                        if (hasMerge) {
+                            merged.push({ row, col, value: newValue });
+                        }
+                    }
+                }
+            }
+            
+            return merged;
+        }
+
+        async function move(direction) {
+            if (isGameOver) return false;
+
+            const rotations = {
+                left: 0,
+                up: 1,
+                right: 2,
+                down: 3
+            };
+
+            const rotation = rotations[direction];
+            const rotatedGrid = rotateGrid(grid, rotation);
+            
+            const oldGrid = rotateGrid(grid, rotation);
+            let totalScoreAdd = 0;
+            let moved = false;
+
+            const newRotatedGrid = rotatedGrid.map(row => {
+                const result = slide(row);
+                totalScoreAdd += result.scoreAdd;
+                if (result.moved) moved = true;
+                return result.arr;
+            });
+
+            if (!moved) return false;
+
+            score += totalScoreAdd;
+            const newGrid = rotateGrid(newRotatedGrid, (4 - rotation) % 4);
+
+            const oldPositions = rotateGrid(grid, rotation);
+            const movedPositions = getMovedPositions(oldPositions, newRotatedGrid);
+            const mergedPositions = getMergedPositions(oldPositions, newRotatedGrid);
+
+            grid = newGrid;
+            updateScoreDisplay();
+
+            await updateTiles(rotation, movedPositions, mergedPositions);
+
+            addRandomTile();
+
+            checkGameStatus();
+
+            return true;
+        }
+
+        async function updateTiles(rotation, movedPositions, mergedPositions) {
+            const board = document.getElementById('game-board');
+            const tiles = board.querySelectorAll('.tile');
+            
+            const tileMap = new Map();
+            tiles.forEach(tile => {
+                const value = parseInt(tile.textContent);
+                if (!tileMap.has(value)) {
+                    tileMap.set(value, []);
+                }
+                tileMap.get(value).push(tile);
+            });
+
+            for (const pos of movedPositions) {
+                const rotatedFrom = rotatePosition(pos.from.row, pos.from.col, rotation);
+                const rotatedTo = rotatePosition(pos.to.row, pos.to.col, rotation);
+                
+                const tilesWithValue = tileMap.get(pos.value) || [];
+                if (tilesWithValue.length > 0) {
+                    const tile = tilesWithValue.shift();
+                    moveTile(tile, rotatedTo.row, rotatedTo.col);
+                    
+                    if (mergedPositions.some(p => p.row === pos.to.row && p.col === pos.to.col)) {
+                        tile.classList.add('tile-merged');
+                        setTimeout(() => {
+                            tile.classList.remove('tile-merged');
+                        }, 200);
+                    }
+                }
+            }
+
+            for (const pos of mergedPositions) {
+                const rotatedPos = rotatePosition(pos.row, pos.col, rotation);
+                const existingTile = board.querySelector(`.tile[style*="left: ${rotatedPos.col * (CELL_SIZE + CELL_GAP) + CELL_GAP}px"][style*="top: ${rotatedPos.row * (CELL_SIZE + CELL_GAP) + CELL_GAP}px"]`);
+                if (existingTile) {
+                    existingTile.textContent = pos.value;
+                    existingTile.className = `tile tile-${pos.value}`;
+                }
+            }
+
+            await new Promise(resolve => setTimeout(resolve, 150));
+        }
+
+        function rotatePosition(row, col, rotation) {
+            for (let i = 0; i < rotation; i++) {
+                const newRow = col;
+                const newCol = GRID_SIZE - 1 - row;
+                row = newRow;
+                col = newCol;
+            }
+            return { row, col };
+        }
+
+        function checkGameStatus() {
+            if (hasWon) return;
+
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    if (grid[row][col] === 2048) {
+                        hasWon = true;
+                        showWinMessage();
+                        return;
+                    }
+                }
+            }
+
+            if (!canMove()) {
+                isGameOver = true;
+                showGameOver();
+            }
+        }
+
+        function canMove() {
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    if (grid[row][col] === 0) return true;
+                    
+                    if (col < GRID_SIZE - 1 && grid[row][col] === grid[row][col + 1]) return true;
+                    if (row < GRID_SIZE - 1 && grid[row][col] === grid[row + 1][col]) return true;
+                }
+            }
+            return false;
+        }
+
+        function showWinMessage() {
+            document.getElementById('win-message').classList.remove('hidden');
+            if (aiInterval) {
+                clearInterval(aiInterval);
+                aiInterval = null;
+            }
+        }
+
+        function showGameOver() {
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('game-over').classList.remove('hidden');
+            if (aiInterval) {
+                clearInterval(aiInterval);
+                aiInterval = null;
+            }
+        }
+
+        function hideOverlays() {
+            document.getElementById('game-over').classList.add('hidden');
+            document.getElementById('win-message').classList.add('hidden');
+        }
+
+        function updateScoreDisplay() {
+            document.getElementById('score').textContent = score;
+            
+            if (score > bestScore) {
+                bestScore = score;
+                document.getElementById('best-score').textContent = bestScore;
+                localStorage.setItem('2048-best-score', bestScore.toString());
+            }
+        }
+
+        function loadBestScore() {
+            const saved = localStorage.getItem('2048-best-score');
+            if (saved) {
+                bestScore = parseInt(saved);
+                document.getElementById('best-score').textContent = bestScore;
+            }
+        }
+
+        // AI算法层 - 极大极小值算法
+        function AI() {
+            this.depth = 4;
+
+            this.evaluate = function(grid) {
+                let score = 0;
+                const smoothWeight = 0.1;
+                const monoWeight = 1.0;
+                const emptyWeight = 2.7;
+                const maxWeight = 1.0;
+
+                score += this.smoothness(grid) * smoothWeight;
+                score += this.monotonicity(grid) * monoWeight;
+                score += Math.log(this.emptyCells(grid)) * emptyWeight;
+                score += this.maxValue(grid) * maxWeight;
+
+                return score;
+            };
+
+            this.smoothness = function(grid) {
+                let smoothness = 0;
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    for (let col = 0; col < GRID_SIZE; col++) {
+                        if (grid[row][col] !== 0) {
+                            const value = Math.log(grid[row][col]) / Math.log(2);
+                            if (col < GRID_SIZE - 1 && grid[row][col + 1] !== 0) {
+                                smoothness -= Math.abs(value - Math.log(grid[row][col + 1]) / Math.log(2));
+                            }
+                            if (row < GRID_SIZE - 1 && grid[row + 1][col] !== 0) {
+                                smoothness -= Math.abs(value - Math.log(grid[row + 1][col]) / Math.log(2));
+                            }
+                        }
+                    }
+                }
+                return smoothness;
+            };
+
+            this.monotonicity = function(grid) {
+                let totals = [0, 0, 0, 0];
+
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    let current = 0;
+                    let next = current + 1;
+                    while (next < GRID_SIZE) {
+                        while (next < GRID_SIZE && grid[row][next] === 0) next++;
+                        if (next >= GRID_SIZE) next = GRID_SIZE;
+                        
+                        let currentValue = grid[row][current] !== 0 ? Math.log(grid[row][current]) / Math.log(2) : 0;
+                        let nextValue = next < GRID_SIZE && grid[row][next] !== 0 ? Math.log(grid[row][next]) / Math.log(2) : 0;
+                        
+                        if (currentValue > nextValue) totals[0] += nextValue - currentValue;
+                        else if (nextValue > currentValue) totals[1] += currentValue - nextValue;
+                        
+                        current = next;
+                        next++;
+                    }
+                }
+
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    let current = 0;
+                    let next = current + 1;
+                    while (next < GRID_SIZE) {
+                        while (next < GRID_SIZE && grid[next][col] === 0) next++;
+                        if (next >= GRID_SIZE) next = GRID_SIZE;
+                        
+                        let currentValue = grid[current][col] !== 0 ? Math.log(grid[current][col]) / Math.log(2) : 0;
+                        let nextValue = next < GRID_SIZE && grid[next][col] !== 0 ? Math.log(grid[next][col]) / Math.log(2) : 0;
+                        
+                        if (currentValue > nextValue) totals[2] += nextValue - currentValue;
+                        else if (nextValue > currentValue) totals[3] += currentValue - nextValue;
+                        
+                        current = next;
+                        next++;
+                    }
+                }
+
+                return Math.max(totals[0], totals[1]) + Math.max(totals[2], totals[3]);
+            };
+
+            this.emptyCells = function(grid) {
+                let count = 0;
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    for (let col = 0; col < GRID_SIZE; col++) {
+                        if (grid[row][col] === 0) count++;
+                    }
+                }
+                return count;
+            };
+
+            this.maxValue = function(grid) {
+                let max = 0;
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    for (let col = 0; col < GRID_SIZE; col++) {
+                        if (grid[row][col] > max) max = grid[row][col];
+                    }
+                }
+                return Math.log(max) / Math.log(2);
+            };
+
+            this.getBestMove = function(grid) {
+                const directions = ['left', 'up', 'right', 'down'];
+                let bestScore = -Infinity;
+                let bestMoves = [];
+
+                for (const direction of directions) {
+                    const newGrid = this.simulateMove(grid, direction);
+                    if (this.gridsEqual(grid, newGrid)) continue;
+
+                    const score = this.expectimax(newGrid, this.depth - 1, false);
+                    
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestMoves = [direction];
+                    } else if (score === bestScore) {
+                        bestMoves.push(direction);
+                    }
+                }
+
+                if (bestMoves.length === 0) return null;
+                return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+            };
+
+            this.expectimax = function(grid, depth, isMaximizing) {
+                if (depth === 0 || !this.canMove(grid)) {
+                    return this.evaluate(grid);
+                }
+
+                if (isMaximizing) {
+                    let bestScore = -Infinity;
+                    const directions = ['left', 'up', 'right', 'down'];
+                    
+                    for (const direction of directions) {
+                        const newGrid = this.simulateMove(grid, direction);
+                        if (!this.gridsEqual(grid, newGrid)) {
+                            const score = this.expectimax(newGrid, depth - 1, false);
+                            bestScore = Math.max(bestScore, score);
+                        }
+                    }
+                    return bestScore;
+                } else {
+                    let totalScore = 0;
+                    const emptyCells = this.getEmptyCells(grid);
+                    
+                    if (emptyCells.length === 0) return this.evaluate(grid);
+
+                    for (const cell of emptyCells) {
+                        const grid2 = this.cloneGrid(grid);
+                        grid2[cell.row][cell.col] = 2;
+                        totalScore += this.expectimax(grid2, depth - 1, true) * 0.9;
+
+                        const grid4 = this.cloneGrid(grid);
+                        grid4[cell.row][cell.col] = 4;
+                        totalScore += this.expectimax(grid4, depth - 1, true) * 0.1;
+                    }
+
+                    return totalScore / emptyCells.length;
+                }
+            };
+
+            this.simulateMove = function(grid, direction) {
+                const newGrid = this.cloneGrid(grid);
+                const rotations = { left: 0, up: 1, right: 2, down: 3 };
+                const rotation = rotations[direction];
+                
+                let rotated = this.rotateGrid(newGrid, rotation);
+                
+                for (let i = 0; i < GRID_SIZE; i++) {
+                    rotated[i] = this.slideRow(rotated[i]);
+                }
+                
+                return this.rotateGrid(rotated, (4 - rotation) % 4);
+            };
+
+            this.slideRow = function(row) {
+                let arr = row.filter(val => val !== 0);
+                for (let i = 0; i < arr.length - 1; i++) {
+                    if (arr[i] === arr[i + 1]) {
+                        arr[i] *= 2;
+                        arr.splice(i + 1, 1);
+                    }
+                }
+                while (arr.length < GRID_SIZE) arr.push(0);
+                return arr;
+            };
+
+            this.canMove = function(grid) {
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    for (let col = 0; col < GRID_SIZE; col++) {
+                        if (grid[row][col] === 0) return true;
+                        if (col < GRID_SIZE - 1 && grid[row][col] === grid[row][col + 1]) return true;
+                        if (row < GRID_SIZE - 1 && grid[row][col] === grid[row + 1][col]) return true;
+                    }
+                }
+                return false;
+            };
+
+            this.getEmptyCells = function(grid) {
+                const cells = [];
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    for (let col = 0; col < GRID_SIZE; col++) {
+                        if (grid[row][col] === 0) {
+                            cells.push({ row, col });
+                        }
+                    }
+                }
+                return cells;
+            };
+
+            this.cloneGrid = function(grid) {
+                return grid.map(row => [...row]);
+            };
+
+            this.gridsEqual = function(grid1, grid2) {
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    for (let col = 0; col < GRID_SIZE; col++) {
+                        if (grid1[row][col] !== grid2[row][col]) return false;
+                    }
+                }
+                return true;
+            };
+
+            this.rotateGrid = function(grid, times) {
+                let result = grid.map(row => [...row]);
+                for (let t = 0; t < times; t++) {
+                    const newGrid = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(0));
+                    for (let i = 0; i < GRID_SIZE; i++) {
+                        for (let j = 0; j < GRID_SIZE; j++) {
+                            newGrid[j][GRID_SIZE - 1 - i] = result[i][j];
+                        }
+                    }
+                    result = newGrid;
+                }
+                return result;
+            };
+        }
+
+        async function aiMove() {
+            if (isGameOver || hasWon) return;
+
+            const ai = new AI();
+            const direction = ai.getBestMove(grid);
+            
+            if (direction) {
+                await move(direction);
+            }
+        }
+
+        function toggleMode() {
+            isAI = !isAI;
+            const toggleBtn = document.getElementById('mode-toggle');
+            const modeIndicator = document.getElementById('mode-indicator');
+
+            if (isAI) {
+                toggleBtn.textContent = 'AI 模式';
+                modeIndicator.textContent = 'AI';
+                modeIndicator.className = 'mode-indicator mode-ai';
+                aiInterval = setInterval(aiMove, 150);
+            } else {
+                toggleBtn.textContent = '手动模式';
+                modeIndicator.textContent = '手动';
+                modeIndicator.className = 'mode-indicator mode-manual';
+                if (aiInterval) {
+                    clearInterval(aiInterval);
+                    aiInterval = null;
+                }
+            }
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (isAI) return;
+
+            switch (e.key) {
+                case 'ArrowLeft':
+                    e.preventDefault();
+                    move('left');
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    move('up');
+                    break;
+                case 'ArrowRight':
+                    e.preventDefault();
+                    move('right');
+                    break;
+                case 'ArrowDown':
+                    e.preventDefault();
+                    move('down');
+                    break;
+            }
+        });
+
+        document.getElementById('new-game-btn').addEventListener('click', function() {
+            if (aiInterval) {
+                clearInterval(aiInterval);
+                aiInterval = null;
+            }
+            initGame();
+            if (isAI) {
+                aiInterval = setInterval(aiMove, 150);
+            }
+        });
+
+        document.getElementById('mode-toggle').addEventListener('click', toggleMode);
+
+        document.getElementById('try-again').addEventListener('click', function() {
+            initGame();
+            if (isAI) {
+                aiInterval = setInterval(aiMove, 150);
+            }
+        });
+
+        document.getElementById('continue-game').addEventListener('click', function() {
+            hideOverlays();
+            if (isAI) {
+                aiInterval = setInterval(aiMove, 150);
+            }
+        });
+
+        document.getElementById('restart-after-win').addEventListener('click', function() {
+            initGame();
+            if (isAI) {
+                aiInterval = setInterval(aiMove, 150);
+            }
+        });
+
+        loadBestScore();
+        initGame();
+    </script>
+</body>
+</html>
