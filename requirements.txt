@@ -1,0 +1,45 @@
+# 2048 游戏 - 依赖说明
+
+本项目是一个纯前端应用，使用原生 HTML5、CSS3、JavaScript 开发，无需任何后端依赖。
+
+## 依赖说明
+
+### 核心技术栈
+- HTML5 (浏览器原生支持)
+- CSS3 (浏览器原生支持)
+- JavaScript ES6+ (浏览器原生支持)
+- localStorage (浏览器原生 API)
+
+### 无需安装的依赖
+- 无需 Node.js
+- 无需 Python 包
+- 无需第三方 JavaScript 框架
+- 无需 CSS 预处理器
+
+## 运行方式
+
+### 方式一：直接打开（推荐）
+双击 `index666.html` 文件即可在浏览器中运行。
+
+### 方式二：HTTP 服务器（可选）
+如需通过 HTTP 访问，可使用任意静态文件服务器：
+
+```bash
+# Python 3
+python -m http.server 8000
+
+# Node.js
+npx http-server -p 8000
+
+# 访问地址
+# http://localhost:8000/index666.html
+```
+
+## 浏览器兼容性
+- Chrome 90+
+- Firefox 88+
+- Safari 14+
+- Edge 90+
+
+## 注意事项
+本项目不包含任何后端代码，所有数据存储在浏览器本地（localStorage），不会上传到服务器。
